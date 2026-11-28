@@ -67,7 +67,10 @@ class ClientModel extends Model
 
     protected function normaliser(array $data): array
     {
-        if (! isset($data['data'])) return $data;
+        if (! isset($data['data'])) {
+            return $data;
+        }
+
         $d = $data['data'];
 
         foreach ($d as $champ => $valeur) {
