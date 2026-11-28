@@ -5,11 +5,7 @@ namespace Tests\Support\Libraries;
 use Config\App;
 
 /**
- * Class ConfigReader
- *
- * An extension of BaseConfig that prevents the constructor from
- * loading external values. Used to read actual local values from
- * a config file.
+ * Reads values from the App config without applying external overrides.
  */
 class ConfigReader extends App
 {
