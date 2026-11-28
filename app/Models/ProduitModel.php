@@ -55,7 +55,7 @@ class ProduitModel extends Model
 
     protected $validationMessages = [
         'reference' => [
-            'is_unique' => 'Cette référence est déjà utilisée.',
+            'is_unique' => 'Cette référence est déjà utilisée, ou l\'a été par un produit supprimé.',
             'regex_match' => 'La référence doit respecter le format PRD-1234',
         ],
     ];

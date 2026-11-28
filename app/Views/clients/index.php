@@ -34,26 +34,26 @@
                 </tr>
             </thead>
             <tbody>
-                <?php foreach ($clients as $c): ?>
+                <?php foreach ($clients as $client): ?>
                     <tr>
                         <td class="fw-semibold">
-                            <a href="<?= site_url('clients/' . $c['id'] . '/show') ?>" title="Voir">
-                                <?= esc($c['nom'] . ' ' . $c['prenom']) ?>
+                            <a href="<?= site_url('clients/' . $client->id . '/show') ?>" title="Voir">
+                                <?= esc($client->nom . ' ' . $client->prenom) ?>
                             </a>
                         </td>
-                        <td><?= esc($c['email']) ?></td>
-                        <td><?= esc($c['telephone']) ?></td>
-                        <td><?= esc($c['entreprise']) ?></td>
-                        <td><?= esc($c['ville']) ?></td>
+                        <td><?= esc($client->email) ?></td>
+                        <td><?= esc($client->telephone) ?></td>
+                        <td><?= esc($client->entreprise) ?></td>
+                        <td><?= esc($client->ville) ?></td>
                         <td class="text-end text-nowrap">
-                            <a href="<?= site_url('clients/' . $c['id'] . '/edit') ?>"
+                            <a href="<?= site_url('clients/' . $client->id . '/edit') ?>"
                                 class="btn btn-sm btn-outline-primary" title="Modifier">
                                 <i class="bi bi-pencil"></i>
                             </a>
                             <button type="button" class="btn btn-sm btn-outline-danger" title="Supprimer"
                                 data-bs-toggle="modal" data-bs-target="#deleteModal"
-                                data-action="<?= site_url('clients/' . $c['id'] . '/delete') ?>"
-                                data-name="<?= esc($c['nom'] . ' ' . $c['prenom']) ?>">
+                                data-action="<?= site_url('clients/' . $client->id . '/delete') ?>"
+                                data-name="<?= esc($client->nom . ' ' . $client->prenom) ?>">
                                 <i class="bi bi-trash"></i>
                             </button>
                         </td>

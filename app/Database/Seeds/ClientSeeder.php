@@ -15,9 +15,9 @@ class ClientSeeder extends Seeder
 
         for ($i = 0; $i < 20; $i++) {
             $data[] = [
-                'nom' => $faker->lastName,
-                'prenom' => $faker->firstName,
-                'email' => $faker->unique()->safeEmail,
+                'nom' => strtoupper($faker->lastName),
+                'prenom' => ucfirst($faker->firstName),
+                'email' => strtolower($faker->unique()->safeEmail),
                 'telephone' => $faker->phoneNumber,
                 'ville' => $faker->city,
                 'entreprise' => $faker->company,

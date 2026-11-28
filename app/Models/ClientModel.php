@@ -2,13 +2,14 @@
 
 namespace App\Models;
 
+use App\Entities\Client;
 use CodeIgniter\Model;
 
 class ClientModel extends Model
 {
     protected $table         = 'clients';
     protected $primaryKey    = 'id';
-    protected $returnType    = 'array';
+    protected $returnType    = Client::class;
     protected $allowedFields = [
         'nom',
         'prenom',
@@ -64,31 +65,26 @@ class ClientModel extends Model
 
     protected function normaliser(array $data): array
     {
-        if (! isset($data['data'])) {
-            return $data;
-        }
-
         $d = $data['data'];
 
-        // Retire les espaces en trop sur tous les champs texte
         foreach ($d as $champ => $valeur) {
             if (is_string($valeur)) {
                 $d[$champ] = trim($valeur);
             }
         }
 
-        // Mise en forme
         if (isset($d['nom'])) {
             $d['nom'] = mb_strtoupper($d['nom']);
         }
+
         if (isset($d['prenom'])) {
             $d['prenom'] = mb_convert_case($d['prenom'], MB_CASE_TITLE);
         }
+
         if (isset($d['email'])) {
             $d['email'] = mb_strtolower($d['email']);
         }
 
-        // Un champ optionnel laissé vide devient NULL plutôt que ''
         foreach (['prenom', 'telephone', 'entreprise', 'ville'] as $champ) {
             if (array_key_exists($champ, $d) && $d[$champ] === '') {
                 $d[$champ] = null;

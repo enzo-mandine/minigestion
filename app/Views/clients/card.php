@@ -19,7 +19,7 @@ $labels = [
 
         <div class="card-body">
             <dl class="row mb-0">
-                <?php foreach (array_slice($client, 1) as $key => $value) : ?>
+                <?php foreach (array_slice($client->toRawArray(), 1) as $key => $value) : ?>
                     <dt class="col-sm-4 text-muted text-capitalize">
                         <?= esc($labels[$key] ?? str_replace('_', ' ', $key)) ?>
                     </dt>
@@ -29,7 +29,7 @@ $labels = [
         </div>
 
         <div class="card-footer bg-white text-end">
-            <a href="<?= site_url('clients/' . esc($client['id'] . '/edit', 'url')) ?>" class="btn btn-primary">
+            <a href="<?= site_url('clients/' . esc($client->id . '/edit', 'url')) ?>" class="btn btn-primary">
                 Modifier
             </a>
             <a href="<?= previous_url() ?? site_url('clients') ?>" class="btn btn-outline-secondary">Fermer</a>

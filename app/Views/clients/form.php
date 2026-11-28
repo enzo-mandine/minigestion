@@ -5,7 +5,7 @@
 <?php
 $errors = session('errors') ?? [];
 $isEdit = $client !== null;
-$action = $isEdit ? site_url('clients/' . $client['id'] . '/update') : site_url('clients');
+$action = $isEdit ? site_url('clients/' . $client->id . '/update') : site_url('clients');
 
 $fields = [
     'nom'        => ['label' => 'Nom *',      'type' => 'text'],
@@ -30,7 +30,7 @@ $fields = [
                         <label for="<?= $name ?>" class="form-label"><?= $f['label'] ?></label>
                         <input type="<?= $f['type'] ?>" id="<?= $name ?>" name="<?= $name ?>"
                             class="form-control <?= isset($errors[$name]) ? 'is-invalid' : '' ?>"
-                            value="<?= esc(old($name, $client[$name] ?? '')) ?>">
+                            value="<?= esc(old($name, $client->$name ?? '')) ?>">
                         <div class="invalid-feedback"><?= esc($errors[$name] ?? '') ?></div>
                     </div>
                 <?php endforeach ?>

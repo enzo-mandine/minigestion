@@ -2,6 +2,7 @@
 
 namespace App\Controllers;
 
+use App\Entities\Client;
 use App\Models\ClientModel;
 use CodeIgniter\Exceptions\PageNotFoundException;
 
@@ -12,7 +13,7 @@ class Clients extends BaseController
     private const FIELDS = ['nom', 'prenom', 'email', 'telephone', 'entreprise', 'ville'];
 
 
-    private function findOrFail(int $id): array
+    private function findOrFail(int $id): Client
     {
         return $this->clients->find($id)
             ?? throw PageNotFoundException::forPageNotFound("Client #$id introuvable");
@@ -49,7 +50,9 @@ class Clients extends BaseController
     public function new(): string
     {
         return view('clients/form', [
-            'title' => 'Nouveau client', 'client' => null]);
+            'title' => 'Nouveau client',
+            'client' => null
+        ]);
     }
 
     // POST /clients

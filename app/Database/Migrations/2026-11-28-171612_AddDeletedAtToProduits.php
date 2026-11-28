@@ -4,7 +4,7 @@ namespace App\Database\Migrations;
 
 use CodeIgniter\Database\Migration;
 
-class Produits extends Migration
+class AddDeletedAtToProduits extends Migration
 {
     public function up()
     {
