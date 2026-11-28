@@ -38,7 +38,7 @@
                     <tr>
                         <td class="fw-semibold">
                             <a href="<?= site_url('clients/' . $client->id . '/show') ?>" title="Voir">
-                                <?= esc($client->getNomComplet()) ?>
+                                <?= esc($client->nom_complet) ?>
                             </a>
                         </td>
                         <td><?= esc($client->email) ?></td>
@@ -53,7 +53,7 @@
                             <button type="button" class="btn btn-sm btn-outline-danger" title="Supprimer"
                                 data-bs-toggle="modal" data-bs-target="#deleteModal"
                                 data-action="<?= site_url('clients/' . $client->id . '/delete') ?>"
-                                data-name="<?= esc($client->getNomComplet()) ?>">
+                                data-name="<?= esc($client->nom_complet) ?>">
                                 <i class="bi bi-trash"></i>
                             </button>
                         </td>
@@ -83,7 +83,7 @@
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
             <div class="modal-body">
-                Supprimer définitivement <strong id="deleteName"></strong> ?
+                Supprimer <strong id="deleteName"></strong> ?
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Annuler</button>

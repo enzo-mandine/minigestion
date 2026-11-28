@@ -10,6 +10,8 @@ class ClientModel extends Model
     protected $table         = 'clients';
     protected $primaryKey    = 'id';
     protected $returnType    = Client::class;
+    protected $useSoftDeletes = true;
+    protected $deletedField = 'deleted_at';
     protected $allowedFields = [
         'nom',
         'prenom',
@@ -65,6 +67,7 @@ class ClientModel extends Model
 
     protected function normaliser(array $data): array
     {
+        if (! isset($data['data'])) return $data;
         $d = $data['data'];
 
         foreach ($d as $champ => $valeur) {
