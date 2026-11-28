@@ -67,7 +67,7 @@ $labels = [
             <a href="<?= site_url('clients/' . $client->id . '/edit') ?>" class="btn btn-primary">
                 Modifier
             </a>
-            <a href="<?= previous_url() ?? site_url('clients') ?>" class="btn btn-outline-secondary">Fermer</a>
+            <a href="<?= site_url('clients') ?>" class="btn btn-outline-secondary">Fermer</a>
         </div>
     </div>
 </div>
