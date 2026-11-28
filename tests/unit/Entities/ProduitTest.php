@@ -12,7 +12,6 @@ final class ProduitTest extends CIUnitTestCase
     {
         $produit = new Produit(['prix_ht' => '19.99', 'taux_tva' => '20.00']);
 
-        // 19.99 × 1.2 = 23.988 → 23.99
         $this->assertSame(23.99, $produit->prix_ttc);
     }
 

@@ -37,7 +37,7 @@ final class ProduitsAccesTest extends CIUnitTestCase
         $result = $this->connecte()->get('produits');
 
         $result->assertOK();
-        $result->assertSee('Nouveau Produit');
+        $result->assertSee('Nouveau produit');
     }
 
     public function testUnProduitInexistantDonneUne404(): void
