@@ -5,6 +5,9 @@ namespace Tests\Database;
 use App\Models\ProduitModel;
 use CodeIgniter\Test\CIUnitTestCase;
 use CodeIgniter\Test\DatabaseTestTrait;
+use PHPUnit\Framework\Attributes\DataProvider;
+
+use InvalidArgumentException;
 use Override;
 
 final class ProduitModelTest extends CIUnitTestCase
@@ -74,7 +77,7 @@ final class ProduitModelTest extends CIUnitTestCase
         $this->assertSame(7, $this->model->find($id)->stock);
     }
 
-    public function testQuantiteeStockInsufisante(): void
+    public function testRetirerDuStockRefuseUnStockInsuffisant(): void
     {
         $id = $this->model->insert($this->produitValide(['stock' => '1']));
 
@@ -84,19 +87,49 @@ final class ProduitModelTest extends CIUnitTestCase
         $this->assertSame(1, $this->model->find($id)->stock);
     }
 
-    public function testQuantiteeZeroOuNegativeLeveInvalidArgumentException(): void
+    #[DataProvider('quantitesInvalides')]
+    public function testUneQuantiteInvalideLeveUneException(int $quantite): void
     {
-        $id = $this->model->insert($this->produitValide(['stock' => '1']));
+        $id = $this->model->insert($this->produitValide());
 
-        $this->expectException(\InvalidArgumentException::class);
-        $this->model->retirerDuStock($id, -5);
+        $this->expectException(InvalidArgumentException::class);
+        $this->model->retirerDuStock($id, $quantite);
     }
 
-    public function testVideLeStock(): void {
+    public static function quantitesInvalides(): array
+    {
+        return ['zéro' => [0], 'négatif' => [-5]];
+    }
+
+    public function testVideLeStock(): void
+    {
         $id = $this->model->insert($this->produitValide(['stock' => '1']));
         $resultat = $this->model->retirerDuStock($id, 1);
 
         $this->assertTrue($resultat);
         $this->assertSame(0, $this->model->find($id)->stock);
+    }
+
+    public function testRetirerDuStockRefuseUnProduitSupprimer(): void
+    {
+        $id = $this->model->insert($this->produitValide(['stock' => '10']));
+        $this->model->delete($id);
+
+        $this->assertFalse($this->model->retirerDuStock($id, 3));
+    }
+
+    public function testRetirerDuStockMetAJourUpdatedAt(): void
+    {
+        $id = $this->model->insert($this->produitValide(['stock' => '10']));
+        $this->db->table('produits')->update(['updated_at' => '2000-01-01 00:00:00']);
+
+        $this->model->retirerDuStock($id, 3);
+
+        $this->dontSeeInDatabase('produits', ['id' => $id, 'updated_at' => '2000-01-01 00:00:00']);
+    }
+
+    public function testIdInexistantRenvoieFalse(): void
+    {
+        $this->assertFalse($this->model->retirerDuStock(1, 1));
     }
 }
