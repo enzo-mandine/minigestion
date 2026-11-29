@@ -4,6 +4,11 @@ RUN apt-get update && apt-get install -y libicu-dev libzip-dev unzip \
     && docker-php-ext-install intl mysqli pdo_mysql zip \
     && a2enmod rewrite
 
+# Xdebug : installé mais désactivé par défaut (activé à la demande via XDEBUG_MODE)
+RUN pecl install xdebug \
+    && docker-php-ext-enable xdebug \
+    && echo "xdebug.mode=off" > /usr/local/etc/php/conf.d/zz-xdebug.ini
+
 # CodeIgniter sert le site depuis le dossier /public
 ENV APACHE_DOCUMENT_ROOT=/var/www/html/public
 RUN sed -ri -e 's!/var/www/html!${APACHE_DOCUMENT_ROOT}!g' /etc/apache2/sites-available/*.conf \

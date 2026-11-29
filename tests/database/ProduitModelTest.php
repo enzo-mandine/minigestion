@@ -63,4 +63,40 @@ final class ProduitModelTest extends CIUnitTestCase
         $this->assertNull($this->model->find($id));
         $this->assertNotNull($this->model->withDeleted()->find($id));
     }
+
+    public function testRetirerStockDiminueLeStock(): void
+    {
+        $id = $this->model->insert($this->produitValide(['stock' => '10']));
+
+        $resultat = $this->model->retirerDuStock($id, 3);
+
+        $this->assertTrue($resultat);
+        $this->assertSame(7, $this->model->find($id)->stock);
+    }
+
+    public function testQuantiteeStockInsufisante(): void
+    {
+        $id = $this->model->insert($this->produitValide(['stock' => '1']));
+
+        $resultat = $this->model->retirerDuStock($id, 2);
+
+        $this->assertFalse($resultat);
+        $this->assertSame(1, $this->model->find($id)->stock);
+    }
+
+    public function testQuantiteeZeroOuNegativeLeveInvalidArgumentException(): void
+    {
+        $id = $this->model->insert($this->produitValide(['stock' => '1']));
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->model->retirerDuStock($id, -5);
+    }
+
+    public function testVideLeStock(): void {
+        $id = $this->model->insert($this->produitValide(['stock' => '1']));
+        $resultat = $this->model->retirerDuStock($id, 1);
+
+        $this->assertTrue($resultat);
+        $this->assertSame(0, $this->model->find($id)->stock);
+    }
 }

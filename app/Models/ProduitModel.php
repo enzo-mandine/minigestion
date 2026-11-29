@@ -4,6 +4,8 @@ namespace App\Models;
 
 use CodeIgniter\Model;
 use App\Entities\Produit;
+use Exception;
+use InvalidArgumentException;
 
 class ProduitModel extends Model
 {
@@ -90,5 +92,20 @@ class ProduitModel extends Model
         $data['data'] = $d;
 
         return $data;
+    }
+
+    public function retirerDuStock(int $id, int $quantite): bool
+    {
+        if ($quantite < 1) {
+            throw new InvalidArgumentException;
+        }
+
+        $this->builder()
+            ->set('stock', 'stock - ' . $quantite, false)
+            ->where('id', $id)
+            ->where('stock >=', $quantite)
+            ->update();
+
+        return $this->db->affectedRows();
     }
 }
