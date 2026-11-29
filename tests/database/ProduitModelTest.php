@@ -26,7 +26,8 @@ final class ProduitModelTest extends CIUnitTestCase
         parent::setUp();
         $this->model = model(ProduitModel::class);
     }
-
+    
+    #[Override]
     protected function tearDown(): void
     {
         parent::tearDown();
@@ -47,7 +48,7 @@ final class ProduitModelTest extends CIUnitTestCase
 
     public function testRetirerDuStockIdInexistantRenvoieFalse(): void
     {
-        $this->assertFalse($this->model->retirerDuStock(1, 999));
+        $this->assertFalse($this->model->retirerDuStock(999, 1));
     }
 
     public function testInsereUnProduitValide(): void
