@@ -6,7 +6,7 @@ use App\Models\ProduitModel;
 use CodeIgniter\Test\CIUnitTestCase;
 use CodeIgniter\Test\DatabaseTestTrait;
 use PHPUnit\Framework\Attributes\DataProvider;
-
+use CodeIgniter\I18n\Time;
 use InvalidArgumentException;
 use Override;
 
@@ -27,6 +27,12 @@ final class ProduitModelTest extends CIUnitTestCase
         $this->model = model(ProduitModel::class);
     }
 
+    protected function tearDown(): void
+    {
+        parent::tearDown();
+        Time::setTestNow();
+    }
+
     private function produitValide(array $surcharge = []): array
     {
         return array_merge([
@@ -37,6 +43,11 @@ final class ProduitModelTest extends CIUnitTestCase
             'stock' => '10',
             'actif' => '1',
         ], $surcharge);
+    }
+
+    public function testRetirerDuStockIdInexistantRenvoieFalse(): void
+    {
+        $this->assertFalse($this->model->retirerDuStock(1, 999));
     }
 
     public function testInsereUnProduitValide(): void
@@ -88,7 +99,7 @@ final class ProduitModelTest extends CIUnitTestCase
     }
 
     #[DataProvider('quantitesInvalides')]
-    public function testUneQuantiteInvalideLeveUneException(int $quantite): void
+    public function testRetirerDuStockAvecUneQuantiteInvalideLeveUneException(int $quantite): void
     {
         $id = $this->model->insert($this->produitValide());
 
@@ -101,7 +112,7 @@ final class ProduitModelTest extends CIUnitTestCase
         return ['zéro' => [0], 'négatif' => [-5]];
     }
 
-    public function testVideLeStock(): void
+    public function testRetirerDuStockPeutViderLeStock(): void
     {
         $id = $this->model->insert($this->produitValide(['stock' => '1']));
         $resultat = $this->model->retirerDuStock($id, 1);
@@ -110,7 +121,7 @@ final class ProduitModelTest extends CIUnitTestCase
         $this->assertSame(0, $this->model->find($id)->stock);
     }
 
-    public function testRetirerDuStockRefuseUnProduitSupprimer(): void
+    public function testRetirerDuStockRefuseUnProduitSupprime(): void
     {
         $id = $this->model->insert($this->produitValide(['stock' => '10']));
         $this->model->delete($id);
@@ -118,18 +129,13 @@ final class ProduitModelTest extends CIUnitTestCase
         $this->assertFalse($this->model->retirerDuStock($id, 3));
     }
 
-    public function testRetirerDuStockMetAJourUpdatedAt(): void
+    public function testRetirerDuStockEnregistreLHeureExacte(): void
     {
         $id = $this->model->insert($this->produitValide(['stock' => '10']));
-        $this->db->table('produits')->update(['updated_at' => '2000-01-01 00:00:00']);
+        Time::setTestNow('2026-11-29 15:30:00');
 
         $this->model->retirerDuStock($id, 3);
 
-        $this->dontSeeInDatabase('produits', ['id' => $id, 'updated_at' => '2000-01-01 00:00:00']);
-    }
-
-    public function testIdInexistantRenvoieFalse(): void
-    {
-        $this->assertFalse($this->model->retirerDuStock(1, 1));
+        $this->seeInDatabase('produits', ['id' => $id, 'updated_at' => '2026-11-29 15:30:00']);
     }
 }

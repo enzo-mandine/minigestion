@@ -101,10 +101,10 @@ class ProduitModel extends Model
 
         $this->builder()
             ->set('stock', 'stock - ' . $quantite, false)
-            ->set('updated_at', date('Y/m/d h:i:s', time()))
+            ->set($this->updatedField, $this->setDate())
             ->where('id', $id)
             ->where('stock >=', $quantite)
-            ->where('deleted_at =', null)
+            ->where($this->deletedField, null)
             ->update();
 
         return $this->db->affectedRows() > 0;
