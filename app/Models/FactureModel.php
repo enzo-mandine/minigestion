@@ -8,10 +8,8 @@ class FactureModel extends Model
 {
     protected $table = 'factures';
     protected $primaryKey = 'id';
-    protected $returnType = 'array';
+    protected $returnType = FactureModel::class;
     protected $useTimestamps = true;
-    protected $useSoftDeletes = true;
-    protected $deletedField = 'deleted_at';
     protected $allowedFields = [
         'numero',
         'client_id',
@@ -23,18 +21,18 @@ class FactureModel extends Model
     ];
 
     protected $validationRules = [
-        'id' => [
+        'id'            => [
             'rules' => 'permit_empty|is_natural_no_zero'
         ],
-        'numero' => [
+        'numero'        => [
             'label' => 'Numéro',
             'rules' => 'permit_empty|max_length[20]|is_unique[factures.numero,id,{id}]'
         ],
-        'client_id' => [
+        'client_id'     => [
             'label' => 'Client',
             'rules' => 'required|is_natural_no_zero|is_not_unique[clients.id]',
         ],
-        'statut' => [
+        'statut'        => [
             'label' => 'Statut',
             'rules' => 'permit_empty|max_length[20]|in_list[brouillon,emise,payee,annulee]',
         ],
@@ -42,28 +40,17 @@ class FactureModel extends Model
             'label' => "Date d'émission",
             'rules' => 'permit_empty|valid_date[Y-m-d]',
         ],
-        'total_ht' => [
+        'total_ht'      => [
             'label' => 'Total H.T.',
             'rules' => 'permit_empty|decimal|greater_than_equal_to[0]',
         ],
-        'total_tva' => [
+        'total_tva'     => [
             'label' => 'Total T.V.A.',
             'rules' => 'permit_empty|decimal|greater_than_equal_to[0]',
         ],
-        'total_ttc' => [
+        'total_ttc'     => [
             'label' => 'Total T.T.C.',
             'rules' => 'permit_empty|decimal|greater_than_equal_to[0]',
         ],
     ];
-
-    protected $beforeInsert = ['definirStatut'];
-
-    protected function definirStatut(array $data): array
-    {
-        if (isset($data['data']) && empty($data['data']['statut'])) {
-            $data['data']['statut'] = 'brouillon';
-        }
-
-        return $data;
-    }
 }

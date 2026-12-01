@@ -16,11 +16,11 @@ class CreateFacturesLignesTable extends Migration
             ],
             'facture_id' => [
                 'type'     => 'INT',
-                'unsigned' => true
+                'unsigned' => true,
             ],
             'produit_id' => [
                 'type'     => 'INT',
-                'unsigned' => true
+                'unsigned' => true,
             ],
             'designation' => [
                 'type'       => 'VARCHAR',
@@ -44,7 +44,6 @@ class CreateFacturesLignesTable extends Migration
             ],
             'created_at' => ['type' => 'DATETIME', 'null' => true],
             'updated_at' => ['type' => 'DATETIME', 'null' => true],
-            'deleted_at' => ['type' => 'DATETIME', 'null' => true],
         ]);
 
         $this->forge->addPrimaryKey('id');

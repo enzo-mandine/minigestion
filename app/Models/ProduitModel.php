@@ -42,7 +42,7 @@ class ProduitModel extends Model
         ],
         'taux_tva' => [
             'label' => 'Taux T.V.A.',
-            'rules' => 'required|in_list[0,5.5,10,20]',
+            'rules' => 'required|decimal|greater_than_equal_to[0]',
         ],
         'stock' => [
             'label' => 'En Stock',

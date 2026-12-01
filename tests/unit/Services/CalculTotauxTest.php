@@ -18,6 +18,18 @@ final class CalculTotauxTest extends CIUnitTestCase
         $this->assertSame(47.98, $totaux['total_ttc']);
     }
 
+    public function testCalculeLesTotauxDeDeuxLignesAvecLeMemeTauxDeTva(): void
+    {
+        $totaux = (new CalculTotaux())->calculer([
+            ['quantite' => 2, 'prix_unitaire_ht' => '10.00', 'taux_tva' => '20'],
+            ['quantite' => 3, 'prix_unitaire_ht' => '10.00', 'taux_tva' => '20'],
+        ]);
+
+        $this->assertSame(50.0, $totaux['total_ht']);
+        $this->assertSame(10.0, $totaux['total_tva']);
+        $this->assertSame(60.0, $totaux['total_ttc']);
+    }
+
     public function testArronditLaTvaPourChaqueLigneAvantDeFaireLaSomme(): void
     {
         $totaux = (new CalculTotaux())->calculer([

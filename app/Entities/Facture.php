@@ -6,6 +6,12 @@ use CodeIgniter\Entity\Entity;
 
 class Facture extends Entity
 {
-    protected $dates   = ['created_at', 'updated_at', 'deleted_at'];
-    protected $casts   = [];
+    protected $dates = ['date_emission', 'created_at', 'updated_at'];
+    protected $casts = [
+        'id'        => 'integer',
+        'client_id' => 'integer',
+        'total_ht'  => 'float',
+        'total_tva' => 'float',
+        'total_ttc' => 'float',
+    ];
 }

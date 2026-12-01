@@ -48,8 +48,7 @@ class CreateFacturesTable extends Migration
                 'default'    => '0.00',
             ],
             'created_at' => ['type' => 'DATETIME', 'null' => true],
-            'updated_at' => ['type' => 'DATETIME', 'null' => true],
-            'deleted_at' => ['type' => 'DATETIME', 'null' => true],
+            'updated_at' => ['type' => 'DATETIME', 'null' => true]
         ]);
 
         $this->forge->addPrimaryKey('id');

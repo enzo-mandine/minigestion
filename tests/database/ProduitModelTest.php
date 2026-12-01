@@ -26,7 +26,7 @@ final class ProduitModelTest extends CIUnitTestCase
         parent::setUp();
         $this->model = model(ProduitModel::class);
     }
-    
+
     #[Override]
     protected function tearDown(): void
     {
