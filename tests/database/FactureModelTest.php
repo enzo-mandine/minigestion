@@ -10,7 +10,6 @@ use CodeIgniter\Test\CIUnitTestCase;
 use CodeIgniter\Test\DatabaseTestTrait;
 use Override;
 
-
 final class FactureModelTest extends CIUnitTestCase
 {
     use DatabaseTestTrait;
@@ -23,6 +22,7 @@ final class FactureModelTest extends CIUnitTestCase
     private ClientModel $clientModel;
     private FactureLigneModel $factureLignes;
     private ProduitModel $produitModel;
+    private int $compteurClients = 0;
 
     #[Override]
     protected function setUp(): void
@@ -33,8 +33,6 @@ final class FactureModelTest extends CIUnitTestCase
         $this->factureLignes = model(FactureLigneModel::class);
         $this->produitModel = model(ProduitModel::class);
     }
-
-    private int $compteurClients = 0;
 
     private function factureValide(array $surcharge = []): array
     {

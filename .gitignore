@@ -120,7 +120,12 @@ _modules/*
 /api/
 
 # Visual Studio Code
-.vscode/
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+
+# PHP CS Fixer
+/.php-cs-fixer.cache
 
 /results/
 /phpunit.xml
