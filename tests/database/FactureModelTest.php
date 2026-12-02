@@ -130,4 +130,14 @@ final class FactureModelTest extends CIUnitTestCase
         $this->dontSeeInDatabase('factures', ['id' => $id]);
         $this->dontSeeInDatabase('facture_lignes', ['id' => $ligneId]);
     }
+
+    public function testFindRenvoieUneEntityFacture(): void
+    {
+        $id = $this->model->insert($this->factureValide());
+
+        $facture = $this->model->find($id);
+
+        $this->assertInstanceOf(\App\Entities\Facture::class, $facture);
+        $this->assertSame('brouillon', $facture->statut);
+    }
 }

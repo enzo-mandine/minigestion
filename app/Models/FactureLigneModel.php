@@ -3,12 +3,13 @@
 namespace App\Models;
 
 use CodeIgniter\Model;
+use App\Entities\FactureLigne;
 
 class FactureLigneModel extends Model
 {
     protected $table  = 'facture_lignes';
     protected $primaryKey = 'id';
-    protected $returnType = FactureLigneModel::class;
+    protected $returnType = FactureLigne::class;
     protected $useTimestamps = true;
     protected $allowedFields = [
         'facture_id',
