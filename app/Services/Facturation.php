@@ -10,6 +10,7 @@ use App\Models\ClientModel;
 use App\Models\FactureLigneModel;
 use App\Models\FactureModel;
 use App\Models\ProduitModel;
+use Throwable;
 
 final class Facturation
 {
@@ -65,30 +66,47 @@ final class Facturation
         $ligne = [
             'facture_id' => $factureId,
             'produit_id' => $produit->id,
-            'designation' => $produit->nom,
-            'quantite' => $produitExistant ? $produitExistant->quantite + $quantite : $quantite,
-            'prix_unitaire_ht' => $produit->prix_ht,
-            'taux_tva' => $produit->taux_tva,
+            'designation' => $produitExistant !== null ? $produitExistant->designation : $produit->nom,
+            'quantite' => $produitExistant !== null ? $produitExistant->quantite + $quantite : $quantite,
+            'prix_unitaire_ht' => $produitExistant !== null ? $produitExistant->prix_unitaire_ht : $produit->prix_ht,
+            'taux_tva' => $produitExistant !== null ? $produitExistant->taux_tva : $produit->taux_tva,
         ];
         $totaux = (new CalculTotaux())->calculer([$ligne]);
         $ligne['total_ht'] = $totaux['total_ht'];
 
-        $factureLigneModel = model(FactureLigneModel::class);
+        $db = db_connect();
+        if (! $db->transBegin()) {
+            throw new FacturationException("Impossible de démarrer la transaction de la facture $factureId.");
+        }
 
-        $ligneId = $produitExistant !== null
-            ? $factureLigneModel->update($produitExistant->id, [
-                'quantite' => $ligne['quantite'],
-                'total_ht' => $ligne['total_ht'],
-            ])
-            : $factureLigneModel->insert($ligne)
-        ;
+        try {
+            $factureLigneModel = model(FactureLigneModel::class);
 
-        if ($ligneId === false) {
-            $errors = implode(' ', $factureLigneModel->errors());
-            throw new FacturationException(
-                "Impossible d'ajouter la ligne de facture."
-                    . ($errors === '' ? '' : ' ' . $errors)
-            );
+            if ($produitExistant !== null) {
+                $miseAJour = $factureLigneModel->update($produitExistant->id, [
+                    'quantite' => $ligne['quantite'],
+                    'total_ht' => $ligne['total_ht'],
+                ]);
+                $ligneId = $miseAJour ? $produitExistant->id : false;
+            } else {
+                $ligneId = $factureLigneModel->insert($ligne);
+            }
+
+            if ($ligneId === false) {
+                $errors = implode(' ', $factureLigneModel->errors());
+                throw new FacturationException(
+                    "Impossible d'enregistrer la ligne de facture."
+                        . ($errors === '' ? '' : ' ' . $errors)
+                );
+            }
+
+            $this->recalculerTotauxFacture($factureId);
+            if (! $db->transStatus() || ! $db->transCommit()) {
+                throw new FacturationException("Impossible d'enregistrer les totaux de la facture $factureId.");
+            }
+        } catch (Throwable $exception) {
+            $db->transRollback();
+            throw $exception;
         }
 
         return (int) $ligneId;
@@ -112,6 +130,55 @@ final class Facturation
             throw new FacturationException("La facture {$facture->id} ne peut pas être modifiée car elle n'est pas au statut « brouillon ».");
         }
 
-        return $factureLigneModel->delete($ligneId);
+        $db = db_connect();
+        if (! $db->transBegin()) {
+            throw new FacturationException("Impossible de démarrer la transaction de la facture {$facture->id}.");
+        }
+
+        try {
+            $suppression = $factureLigneModel->delete($ligneId);
+            if ($suppression === false) {
+                $errors = implode(' ', $factureLigneModel->errors());
+                throw new FacturationException(
+                    "Impossible de supprimer la ligne de facture $ligneId."
+                        . ($errors === '' ? '' : ' ' . $errors)
+                );
+            }
+
+            $this->recalculerTotauxFacture($facture->id);
+            if (! $db->transStatus() || ! $db->transCommit()) {
+                throw new FacturationException("Impossible d'enregistrer les totaux de la facture {$facture->id}.");
+            }
+        } catch (Throwable $exception) {
+            $db->transRollback();
+            throw $exception;
+        }
+
+        return (int) $suppression;
+    }
+
+    private function recalculerTotauxFacture(int $factureId): void
+    {
+        $lignes = model(FactureLigneModel::class)
+            ->where('facture_id', $factureId)
+            ->findAll();
+        $donneesLignes = array_map(
+            static fn (FactureLigne $ligne): array => [
+                'quantite' => $ligne->quantite,
+                'prix_unitaire_ht' => $ligne->prix_unitaire_ht,
+                'taux_tva' => $ligne->taux_tva,
+            ],
+            $lignes
+        );
+        $totaux = (new CalculTotaux())->calculer($donneesLignes);
+
+        $factureModel = model(FactureModel::class);
+        if (! $factureModel->update($factureId, $totaux)) {
+            $errors = implode(' ', $factureModel->errors());
+            throw new FacturationException(
+                "Impossible de recalculer les totaux de la facture $factureId."
+                    . ($errors === '' ? '' : ' ' . $errors)
+            );
+        }
     }
 }

@@ -101,6 +101,12 @@ final class FacturationTest extends CIUnitTestCase
             'prix_unitaire_ht' => $produitData['prix_ht'],
             'taux_tva' => '20.00',
         ]);
+        $this->seeInDatabase('factures', [
+            'id' => $factureId,
+            'total_ht' => '249.50',
+            'total_tva' => '49.90',
+            'total_ttc' => '299.40',
+        ]);
     }
 
     public static function produitsNonFacturables(): array
@@ -199,11 +205,25 @@ final class FacturationTest extends CIUnitTestCase
         ];
         $produitId = $this->produitModel->insert($produitData);
         $ligneId = $this->facturation->ajouterLigne($factureId, $produitId, 5);
+        $this->assertTrue($this->produitModel->update($produitId, [
+            'prix_ht' => '59.90',
+            'taux_tva' => '10',
+        ]));
 
-        $this->facturation->ajouterLigne($factureId, $produitId, 5);
+        $ligneMajId = $this->facturation->ajouterLigne($factureId, $produitId, 5);
+        $this->assertSame($ligneId, $ligneMajId);
         $this->seeInDatabase('facture_lignes', [
             'id' => $ligneId,
             'quantite' => 10,
+            'prix_unitaire_ht' => '49.90',
+            'taux_tva' => '20.00',
+            'total_ht' => '499.00',
+        ]);
+        $this->seeInDatabase('factures', [
+            'id' => $factureId,
+            'total_ht' => '499.00',
+            'total_tva' => '99.80',
+            'total_ttc' => '598.80',
         ]);
     }
 
@@ -230,6 +250,12 @@ final class FacturationTest extends CIUnitTestCase
         $this->facturation->retirerLigne($ligneId);
         $this->dontSeeInDatabase('facture_lignes', [
             'id' => $ligneId,
+        ]);
+        $this->seeInDatabase('factures', [
+            'id' => $factureId,
+            'total_ht' => '0.00',
+            'total_tva' => '0.00',
+            'total_ttc' => '0.00',
         ]);
     }
 
