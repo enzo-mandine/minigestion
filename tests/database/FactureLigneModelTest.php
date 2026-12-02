@@ -37,12 +37,6 @@ final class FactureLigneModelTest extends CIUnitTestCase
         $this->model = model(FactureLigneModel::class);
     }
 
-    #[Override]
-    protected function tearDown(): void
-    {
-        parent::tearDown();
-    }
-
     private function factureLigneValide(array $surcharge = []): array
     {
         $produit = $this->produitModel->insert([

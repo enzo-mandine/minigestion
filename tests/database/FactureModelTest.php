@@ -9,7 +9,6 @@ use App\Models\ProduitModel;
 use CodeIgniter\Test\CIUnitTestCase;
 use CodeIgniter\Test\DatabaseTestTrait;
 use Override;
-use Faker\Factory;
 
 
 final class FactureModelTest extends CIUnitTestCase
@@ -24,7 +23,6 @@ final class FactureModelTest extends CIUnitTestCase
     private ClientModel $clientModel;
     private FactureLigneModel $factureLignes;
     private ProduitModel $produitModel;
-    private \Faker\Generator $faker;
 
     #[Override]
     protected function setUp(): void
@@ -34,21 +32,15 @@ final class FactureModelTest extends CIUnitTestCase
         $this->clientModel = model(ClientModel::class);
         $this->factureLignes = model(FactureLigneModel::class);
         $this->produitModel = model(ProduitModel::class);
-        $this->faker = Factory::create('fr_FR');
     }
 
-    #[Override]
-    protected function tearDown(): void
-    {
-        parent::tearDown();
-    }
+    private int $compteurClients = 0;
 
     private function factureValide(array $surcharge = []): array
     {
-        $id = $this->clientModel->insert([
-            'nom' => $this->faker->name(),
-            'email' => $this->faker->unique()->email(),
-        ]);
+        $n  = ++$this->compteurClients;
+        $id = $this->clientModel->insert(['nom' => "Client $n", 'email' => "client$n@test.fr"]);
+
         return array_merge(['client_id' => $id], $surcharge);
     }
 
