@@ -145,4 +145,117 @@ final class FacturationTest extends CIUnitTestCase
 
         $this->facturation->ajouterLigne($factureId, $produitId, 1);
     }
+
+    public static function produitsQuantiteInsufisante(): array
+    {
+        return [
+            '0' => [0],
+            '-1' => [-1],
+        ];
+    }
+
+    #[DataProvider('produitsQuantiteInsufisante')]
+    public function testAjouterUnProduitAvecQuantiteInsufisante(int $quantite): void
+    {
+        $clientId = $this->clientModel->insert([
+            'nom' => 'Michel',
+            'email' => 'test@test.fr',
+        ]);
+
+        $factureId = $this->facturation->creer($clientId);
+
+        $produitData = [
+            'reference' => 'PRD-0001',
+            'nom' => 'Clavier',
+            'prix_ht' => '49.90',
+            'taux_tva' => '20',
+            'stock' => '10',
+            'actif' => '1',
+        ];
+        $produitId = $this->produitModel->insert($produitData);
+        $this->expectException(FacturationException::class);
+        $this->expectExceptionMessage("La quantité ($quantite) est infèrieure ou égale à 0.");
+
+        $this->facturation->ajouterLigne($factureId, $produitId, $quantite);
+    }
+
+    public function testAjouterLigneAugmenteLaQuantiteeSiProduitExistant(): void
+    {
+
+        $clientId = $this->clientModel->insert([
+            'nom' => 'Michel',
+            'email' => 'test@test.fr',
+        ]);
+
+        $factureId = $this->facturation->creer($clientId);
+
+        $produitData = [
+            'reference' => 'PRD-0001',
+            'nom' => 'Clavier',
+            'prix_ht' => '49.90',
+            'taux_tva' => '20',
+            'stock' => '10',
+            'actif' => '1',
+        ];
+        $produitId = $this->produitModel->insert($produitData);
+        $ligneId = $this->facturation->ajouterLigne($factureId, $produitId, 5);
+
+        $this->facturation->ajouterLigne($factureId, $produitId, 5);
+        $this->seeInDatabase('facture_lignes', [
+            'id' => $ligneId,
+            'quantite' => 10,
+        ]);
+    }
+
+    public function testRetirerLigne(): void
+    {
+        $clientId = $this->clientModel->insert([
+            'nom' => 'Michel',
+            'email' => 'test@test.fr',
+        ]);
+
+        $factureId = $this->facturation->creer($clientId);
+
+        $produitData = [
+            'reference' => 'PRD-0001',
+            'nom' => 'Clavier',
+            'prix_ht' => '49.90',
+            'taux_tva' => '20',
+            'stock' => '10',
+            'actif' => '1',
+        ];
+        $produitId = $this->produitModel->insert($produitData);
+        $ligneId = $this->facturation->ajouterLigne($factureId, $produitId, 5);
+
+        $this->facturation->retirerLigne($ligneId);
+        $this->dontSeeInDatabase('facture_lignes', [
+            'id' => $ligneId,
+        ]);
+    }
+
+    public function testRetirerLigneRefuseSiLaFactureNestPasUnBrouillon(): void
+    {
+        $clientId = $this->clientModel->insert([
+            'nom' => 'Michel',
+            'email' => 'test@test.fr',
+        ]);
+        $factureId = $this->facturation->creer($clientId);
+        $produitId = $this->produitModel->insert([
+            'reference' => 'PRD-0001',
+            'nom' => 'Clavier',
+            'prix_ht' => '49.90',
+            'taux_tva' => '20',
+            'stock' => '10',
+            'actif' => '1',
+        ]);
+        $ligneId = $this->facturation->ajouterLigne($factureId, $produitId, 5);
+        $this->factureModel->update($factureId, ['statut' => 'emise']);
+
+        $this->expectException(FacturationException::class);
+        $this->expectExceptionMessage(
+            "La facture $factureId ne peut pas être modifiée car elle n'est pas au statut « brouillon »."
+        );
+
+        $this->facturation->retirerLigne($ligneId);
+    }
 }

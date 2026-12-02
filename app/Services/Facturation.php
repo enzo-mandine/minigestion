@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Entities\Facture;
+use App\Entities\FactureLigne;
 use App\Entities\Produit;
 use App\Exceptions\FacturationException;
 use App\Models\ClientModel;
@@ -35,6 +36,10 @@ final class Facturation
 
     public function ajouterLigne(int $factureId, int $produitId, int $quantite): int
     {
+        if ($quantite <= 0) {
+            throw new FacturationException("La quantité ($quantite) est infèrieure ou égale à 0.");
+        }
+
         $produitModel = model(ProduitModel::class);
         $produit = $produitModel->find($produitId);
         if (! ($produit instanceof Produit)) {
@@ -50,11 +55,18 @@ final class Facturation
             throw new FacturationException("La facture $factureId n'existe pas.");
         }
 
+        if ($facture->statut !== 'brouillon') {
+            throw new FacturationException("La facture $factureId ne peut pas être modifiée car elle n'est pas au statut « brouillon ».");
+        }
+
+        $factureLigneModel = model(FactureLigneModel::class);
+        $produitExistant = $factureLigneModel->where('facture_id', $factureId)->where('produit_id', $produit->id)->first();
+
         $ligne = [
             'facture_id' => $factureId,
             'produit_id' => $produit->id,
             'designation' => $produit->nom,
-            'quantite' => $quantite,
+            'quantite' => $produitExistant ? $produitExistant->quantite + $quantite : $quantite,
             'prix_unitaire_ht' => $produit->prix_ht,
             'taux_tva' => $produit->taux_tva,
         ];
@@ -62,7 +74,14 @@ final class Facturation
         $ligne['total_ht'] = $totaux['total_ht'];
 
         $factureLigneModel = model(FactureLigneModel::class);
-        $ligneId = $factureLigneModel->insert($ligne);
+
+        $ligneId = $produitExistant !== null
+            ? $factureLigneModel->update($produitExistant->id, [
+                'quantite' => $ligne['quantite'],
+                'total_ht' => $ligne['total_ht'],
+            ])
+            : $factureLigneModel->insert($ligne)
+        ;
 
         if ($ligneId === false) {
             $errors = implode(' ', $factureLigneModel->errors());
@@ -73,5 +92,26 @@ final class Facturation
         }
 
         return (int) $ligneId;
+    }
+
+    public function retirerLigne(int $ligneId): int
+    {
+        $factureLigneModel = model(FactureLigneModel::class);
+        $ligne = $factureLigneModel->find($ligneId);
+        if (! ($ligne instanceof FactureLigne)) {
+            throw new FacturationException("La ligne de facture $ligneId n'existe pas ou a été supprimée.");
+        }
+
+        $factureModel = model(FactureModel::class);
+        $facture = $factureModel->find($ligne->facture_id);
+        if (! ($facture instanceof Facture)) {
+            throw new FacturationException("La facture {$ligne->facture_id} n'existe pas.");
+        }
+
+        if ($facture->statut !== 'brouillon') {
+            throw new FacturationException("La facture {$facture->id} ne peut pas être modifiée car elle n'est pas au statut « brouillon ».");
+        }
+
+        return $factureLigneModel->delete($ligneId);
     }
 }
