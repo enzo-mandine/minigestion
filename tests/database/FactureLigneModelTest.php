@@ -7,9 +7,9 @@ use App\Models\FactureLigneModel;
 use App\Models\FactureModel;
 use App\Models\ProduitModel;
 use App\Services\CalculTotaux;
-use CodeIgniter\I18n\Time;
 use CodeIgniter\Test\CIUnitTestCase;
 use CodeIgniter\Test\DatabaseTestTrait;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Override;
 
 final class FactureLigneModelTest extends CIUnitTestCase
@@ -18,7 +18,7 @@ final class FactureLigneModelTest extends CIUnitTestCase
 
     protected $migrate = true;
     protected $refresh = true;
-    protected  $namespace = 'App';
+    protected $namespace = 'App';
 
     private FactureModel $factureModel;
     private ProduitModel $produitModel;
@@ -33,7 +33,7 @@ final class FactureLigneModelTest extends CIUnitTestCase
         $this->factureModel = model(FactureModel::class);
         $this->produitModel = model(ProduitModel::class);
         $this->clientModel = model(ClientModel::class);
-        $this->calculTotaux = model(CalculTotaux::class);
+        $this->calculTotaux = new CalculTotaux();
         $this->model = model(FactureLigneModel::class);
     }
 
@@ -41,7 +41,6 @@ final class FactureLigneModelTest extends CIUnitTestCase
     protected function tearDown(): void
     {
         parent::tearDown();
-        Time::setTestNow();
     }
 
     private function factureLigneValide(array $surcharge = []): array
@@ -67,7 +66,8 @@ final class FactureLigneModelTest extends CIUnitTestCase
             'prix_unitaire_ht' => '6.55',
             'taux_tva' => '20',
         ];
-        $ligne = array_merge($ligne, $this->calculTotaux->calculer([$ligne]));
+        $totaux = $this->calculTotaux->calculer([$ligne]);
+        $ligne['total_ht'] = $totaux['total_ht'];
 
         return array_merge($ligne, $surcharge);
     }
@@ -83,5 +83,40 @@ final class FactureLigneModelTest extends CIUnitTestCase
             'designation' => $ligne['designation'],
             'total_ht' => '65.50',
         ]);
+    }
+
+    public static function tauxAuFormatBaseDeDonnees(): array
+    {
+        return [
+            '20.00' => ['20.00'],
+            '5.50'  => ['5.50'],
+            '0.00'  => ['0.00'],
+        ];
+    }
+
+    #[DataProvider('tauxAuFormatBaseDeDonnees')]
+    public function testAccepteUnTauxDeTvaAuFormatDeLaBase(string $taux): void
+    {
+        $id = $this->model->insert($this->factureLigneValide(['taux_tva' => $taux]));
+
+        $this->assertIsInt($id, 'Erreurs : ' . implode(', ', $this->model->errors()));
+        $this->seeInDatabase('facture_lignes', ['id' => $id, 'taux_tva' => $taux]);
+    }
+
+    public static function lignesInvalides(): array
+    {
+        return [
+            'quantité nulle'      => [['quantite' => '0'], 'quantite'],
+            'prix négatif'        => [['prix_unitaire_ht' => '-1'], 'prix_unitaire_ht'],
+            'facture inexistante' => [['facture_id' => 999], 'facture_id'],
+            'produit inexistant'  => [['produit_id' => 999], 'produit_id'],
+        ];
+    }
+
+    #[DataProvider('lignesInvalides')]
+    public function testRefuseUneLigneInvalide(array $surcharge, string $champEnErreur): void
+    {
+        $this->assertFalse($this->model->insert($this->factureLigneValide($surcharge)));
+        $this->assertArrayHasKey($champEnErreur, $this->model->errors());
     }
 }

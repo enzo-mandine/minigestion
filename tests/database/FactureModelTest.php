@@ -6,10 +6,11 @@ use App\Models\ClientModel;
 use App\Models\FactureLigneModel;
 use App\Models\FactureModel;
 use App\Models\ProduitModel;
-use CodeIgniter\I18n\Time;
 use CodeIgniter\Test\CIUnitTestCase;
 use CodeIgniter\Test\DatabaseTestTrait;
 use Override;
+use Faker\Factory;
+
 
 final class FactureModelTest extends CIUnitTestCase
 {
@@ -17,12 +18,13 @@ final class FactureModelTest extends CIUnitTestCase
 
     protected $migrate = true;
     protected $refresh = true;
-    protected  $namespace = 'App';
+    protected $namespace = 'App';
 
     private FactureModel $model;
     private ClientModel $clientModel;
     private FactureLigneModel $factureLignes;
     private ProduitModel $produitModel;
+    private \Faker\Generator $faker;
 
     #[Override]
     protected function setUp(): void
@@ -32,48 +34,54 @@ final class FactureModelTest extends CIUnitTestCase
         $this->clientModel = model(ClientModel::class);
         $this->factureLignes = model(FactureLigneModel::class);
         $this->produitModel = model(ProduitModel::class);
+        $this->faker = Factory::create('fr_FR');
     }
 
     #[Override]
     protected function tearDown(): void
     {
         parent::tearDown();
-        Time::setTestNow();
     }
 
     private function factureValide(array $surcharge = []): array
     {
         $id = $this->clientModel->insert([
-            'nom' => 'Michel',
-            'email' => 'test@test.fr',
+            'nom' => $this->faker->name(),
+            'email' => $this->faker->unique()->email(),
         ]);
         return array_merge(['client_id' => $id], $surcharge);
     }
 
     public function testInsereUneFactureValide(): void
     {
-        $id = $this->model->insert($this->factureValide());
+        $facture = $this->factureValide();
+        $id = $this->model->insert($facture);
 
         $this->assertIsInt($id);
         $this->seeInDatabase(
             'factures',
-            ['client_id' => '1']
+            ['client_id' => $facture['client_id']]
         );
     }
 
     public function testInsereUneFactureClientInexistant(): void
     {
-        $id = $this->model->insert($this->factureValide(['client_id' => null]));
+        $id = $this->model->insert($this->factureValide(['client_id' => 999]));
         $this->assertFalse($id);
+        $this->assertArrayHasKey('client_id', $this->model->errors());
     }
 
     public function testUneFactureCreeeSansStatutEstEnBrouillon(): void
     {
-        $this->model->insert($this->factureValide());
-        $this->seeInDatabase('factures', ['client_id' => '1', 'statut' => 'brouillon']);
+        $facture = $this->factureValide();
+        $this->model->insert($facture);
+        $this->seeInDatabase('factures', [
+            'client_id' => $facture['client_id'],
+            'statut' => 'brouillon',
+        ]);
     }
 
-    public function testRefuseLesNumerosDeFactureDupliquesEtAcceptePlusieursBrouillonsSansNumero(): void
+    public function testRefuseLesNumerosDeFactureDupliques(): void
     {
         $factureNumerotee = $this->factureValide(['numero' => 'FAC-2026-001']);
         $id = $this->model->insert($factureNumerotee);
@@ -81,11 +89,17 @@ final class FactureModelTest extends CIUnitTestCase
         $this->assertIsInt($id);
         $this->assertFalse($this->model->insert($factureNumerotee));
         $this->assertArrayHasKey('numero', $this->model->errors());
+    }
 
-        $brouillon = array_merge($factureNumerotee, ['numero' => null]);
+    public function testAcceptePlusieursBrouillonsSansNumero(): void
+    {
+        $brouillons = [
+            $this->factureValide(['numero' => null]),
+            $this->factureValide(['numero' => null]),
+        ];
         $brouillonIds = [
-            $this->model->insert($brouillon),
-            $this->model->insert($brouillon),
+            $this->model->insert($brouillons[0]),
+            $this->model->insert($brouillons[1]),
         ];
 
         foreach ($brouillonIds as $brouillonId) {
