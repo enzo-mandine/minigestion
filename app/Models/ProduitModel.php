@@ -109,4 +109,20 @@ class ProduitModel extends Model
 
         return $this->db->affectedRows() > 0;
     }
+
+    public function ajouterAuStock(int $id, int $quantite): bool
+    {
+        if ($quantite < 1) {
+            throw new InvalidArgumentException("La quantité à ajouter doit être positive ($quantite reçu).");
+        }
+
+        $this->builder()
+            ->set('stock', 'stock +' . $quantite, false)
+            ->set($this->updatedField, $this->setDate())
+            ->where('id', $id)
+            ->where($this->deletedField, null)
+            ->update();
+
+        return $this->db->affectedRows() > 0;
+    }
 }

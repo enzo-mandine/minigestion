@@ -34,7 +34,7 @@ final class ProduitModelTest extends CIUnitTestCase
         Time::setTestNow();
     }
 
-    private function produitValide(array $surcharge = []): array
+    private static function produitValide(array $surcharge = []): array
     {
         return array_merge([
             'reference' => 'PRD-0001',
@@ -46,6 +46,11 @@ final class ProduitModelTest extends CIUnitTestCase
         ], $surcharge);
     }
 
+    public static function quantitesInvalides(): array
+    {
+        return ['zéro' => [0], 'négatif' => [-5]];
+    }
+
     public function testRetirerDuStockIdInexistantRenvoieFalse(): void
     {
         $this->assertFalse($this->model->retirerDuStock(999, 1));
@@ -53,7 +58,7 @@ final class ProduitModelTest extends CIUnitTestCase
 
     public function testInsereUnProduitValide(): void
     {
-        $id = $this->model->insert($this->produitValide());
+        $id = $this->model->insert(self::produitValide());
 
         $this->assertIsInt($id);
         $this->seeInDatabase('produits', ['reference' => 'PRD-0001', 'nom' => 'Clavier']);
@@ -61,9 +66,9 @@ final class ProduitModelTest extends CIUnitTestCase
 
     public function testRefuseUneReferenceEnDouble(): void
     {
-        $this->model->insert($this->produitValide());
+        $this->model->insert(self::produitValide());
 
-        $resultat = $this->model->insert($this->produitValide(['nom' => 'Autre']));
+        $resultat = $this->model->insert(self::produitValide(['nom' => 'Autre']));
 
         $this->assertFalse($resultat);
         $this->assertArrayHasKey('reference', $this->model->errors());
@@ -71,7 +76,7 @@ final class ProduitModelTest extends CIUnitTestCase
 
     public function testLaSupressionEstDouce(): void
     {
-        $id = $this->model->insert($this->produitValide());
+        $id = $this->model->insert(self::produitValide());
 
         $this->model->delete($id);
 
@@ -81,7 +86,7 @@ final class ProduitModelTest extends CIUnitTestCase
 
     public function testRetirerStockDiminueLeStock(): void
     {
-        $id = $this->model->insert($this->produitValide(['stock' => '10']));
+        $id = $this->model->insert(self::produitValide(['stock' => '10']));
 
         $resultat = $this->model->retirerDuStock($id, 3);
 
@@ -91,7 +96,7 @@ final class ProduitModelTest extends CIUnitTestCase
 
     public function testRetirerDuStockRefuseUnStockInsuffisant(): void
     {
-        $id = $this->model->insert($this->produitValide(['stock' => '1']));
+        $id = $this->model->insert(self::produitValide(['stock' => '1']));
 
         $resultat = $this->model->retirerDuStock($id, 2);
 
@@ -102,20 +107,15 @@ final class ProduitModelTest extends CIUnitTestCase
     #[DataProvider('quantitesInvalides')]
     public function testRetirerDuStockAvecUneQuantiteInvalideLeveUneException(int $quantite): void
     {
-        $id = $this->model->insert($this->produitValide());
+        $id = $this->model->insert(self::produitValide());
 
         $this->expectException(InvalidArgumentException::class);
         $this->model->retirerDuStock($id, $quantite);
     }
 
-    public static function quantitesInvalides(): array
-    {
-        return ['zéro' => [0], 'négatif' => [-5]];
-    }
-
     public function testRetirerDuStockPeutViderLeStock(): void
     {
-        $id = $this->model->insert($this->produitValide(['stock' => '1']));
+        $id = $this->model->insert(self::produitValide(['stock' => '1']));
         $resultat = $this->model->retirerDuStock($id, 1);
 
         $this->assertTrue($resultat);
@@ -124,7 +124,7 @@ final class ProduitModelTest extends CIUnitTestCase
 
     public function testRetirerDuStockRefuseUnProduitSupprime(): void
     {
-        $id = $this->model->insert($this->produitValide(['stock' => '10']));
+        $id = $this->model->insert(self::produitValide(['stock' => '10']));
         $this->model->delete($id);
 
         $this->assertFalse($this->model->retirerDuStock($id, 3));
@@ -132,11 +132,47 @@ final class ProduitModelTest extends CIUnitTestCase
 
     public function testRetirerDuStockEnregistreLHeureExacte(): void
     {
-        $id = $this->model->insert($this->produitValide(['stock' => '10']));
+        $id = $this->model->insert(self::produitValide(['stock' => '10']));
         Time::setTestNow('2026-11-29 15:30:00');
 
         $this->model->retirerDuStock($id, 3);
 
         $this->seeInDatabase('produits', ['id' => $id, 'updated_at' => '2026-11-29 15:30:00']);
+    }
+
+    public function testAjouterAuStockQuantiteeValide(): void
+    {
+        $id = $this->model->insert(self::produitValide(['stock' => '0']));
+        Time::setTestNow('2026-11-29 15:30:00');
+
+        $resultat = $this->model->ajouterAuStock($id, 5);
+
+        $this->assertTrue($resultat);
+        $this->seeInDatabase('produits', [
+            'id' => $id,
+            'stock' => '5',
+            'updated_at' => '2026-11-29 15:30:00',
+        ]);
+    }
+
+
+
+    #[DataProvider('quantitesInvalides')]
+    public function testAjouterAuStockUneQuantiteeIncorrecte(int $quantite): void
+    {
+        $id = $this->model->insert(self::produitValide());
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->model->ajouterAuStock($id, $quantite);
+
+    }
+
+    public function testAjouterAuStockRefuseUnProduitSupprime(): void
+    {
+        $id = $this->model->insert(self::produitValide(['stock' => '10']));
+        $this->model->delete($id);
+
+        $this->assertFalse($this->model->ajouterAuStock($id, 3));
+        $this->seeInDatabase('produits', ['id' => $id, 'stock' => '10']);
     }
 }
