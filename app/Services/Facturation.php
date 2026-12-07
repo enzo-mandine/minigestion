@@ -141,11 +141,15 @@ final class Facturation
         return (int) $ligneId;
     }
 
-    public function retirerLigne(int $ligneId): int
+    public function retirerLigne(int $ligneId, ?int $factureId = null): int
     {
         $ligne = $this->factureLigneModel->find($ligneId);
         if (! ($ligne instanceof FactureLigne)) {
             throw new FacturationException("La ligne de facture $ligneId n'existe pas ou a été supprimée.");
+        }
+
+        if ($factureId !== null && $ligne->facture_id !== $factureId) {
+            throw new FacturationException("La ligne de facture $ligneId n'appartient pas à la facture $factureId.");
         }
 
         $facture = $this->factureModel->find($ligne->facture_id);
@@ -183,6 +187,22 @@ final class Facturation
         return (int) $suppression;
     }
 
+    /**
+     * @param list<FactureLigne> $lignes
+     * @return array{total_ht: float, total_tva: float, total_ttc: float}
+     */
+    public function calculerTotauxLignes(array $lignes): array
+    {
+        return (new CalculTotaux())->calculer(array_map(
+            static fn (FactureLigne $ligne): array => [
+                'quantite' => $ligne->quantite,
+                'prix_unitaire_ht' => $ligne->prix_unitaire_ht,
+                'taux_tva' => $ligne->taux_tva,
+            ],
+            $lignes,
+        ));
+    }
+
     public function emettre(int $factureId): void
     {
         $facture = $this->factureModel->find($factureId);
@@ -205,15 +225,7 @@ final class Facturation
 
         try {
             $dateEmission = Time::now();
-            $donneesLignes = array_map(
-                static fn (FactureLigne $ligne): array => [
-                    'quantite' => $ligne->quantite,
-                    'prix_unitaire_ht' => $ligne->prix_unitaire_ht,
-                    'taux_tva' => $ligne->taux_tva,
-                ],
-                $lignes
-            );
-            $totaux = (new CalculTotaux())->calculer($donneesLignes);
+            $totaux = $this->calculerTotauxLignes($lignes);
             $donneesFacture = array_merge($totaux, [
                 'numero' => $this->prochainNumeroFacture($dateEmission->format('Y')),
                 'date_emission' => $dateEmission->format('Y-m-d'),
