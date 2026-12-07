@@ -11,16 +11,33 @@ use App\Models\FactureLigneModel;
 use App\Models\FactureModel;
 use App\Models\ProduitModel;
 use CodeIgniter\I18n\Time;
-use Throwable;
 
 final class Facturation
 {
+    private FacturationLignes $gestionLignes;
+    private FacturationTransaction $transaction;
+
     public function __construct(
         private ClientModel $clientModel,
         private FactureModel $factureModel,
         private FactureLigneModel $factureLigneModel,
         private ProduitModel $produitModel,
     ) {
+        $this->transaction = new FacturationTransaction();
+        $this->gestionLignes = new FacturationLignes(
+            $this->factureModel,
+            $this->factureLigneModel,
+            $this->produitModel,
+            $this->transaction,
+        );
+    }
+
+    private function dansUneTransaction(
+        callable $operation,
+        string $messageDemarrage,
+        string $messageValidation,
+    ): mixed {
+        return $this->transaction->dansUneTransaction($operation, $messageDemarrage, $messageValidation);
     }
 
     private function prochainNumeroFacture(?string $annee = null): string
@@ -69,122 +86,12 @@ final class Facturation
 
     public function ajouterLigne(int $factureId, int $produitId, int $quantite): int
     {
-        if ($quantite <= 0) {
-            throw new FacturationException("La quantité ($quantite) est infèrieure ou égale à 0.");
-        }
-
-        $produit = $this->produitModel->find($produitId);
-        if (! ($produit instanceof Produit)) {
-            throw new FacturationException("Le produit $produitId n'existe pas ou a été supprimé.");
-        }
-        if (! $produit->actif) {
-            throw new FacturationException("Le produit $produitId est inactif.");
-        }
-
-        $facture = $this->factureModel->find($factureId);
-        if (! ($facture instanceof Facture)) {
-            throw new FacturationException("La facture $factureId n'existe pas.");
-        }
-
-        if ($facture->statut !== 'brouillon') {
-            throw new FacturationException("La facture $factureId ne peut pas être modifiée car elle n'est pas au statut « brouillon ».");
-        }
-
-        $produitExistant = $this->factureLigneModel
-            ->where('facture_id', $factureId)
-            ->where('produit_id', $produit->id)
-            ->first();
-
-        $ligne = [
-            'facture_id' => $factureId,
-            'produit_id' => $produit->id,
-            'designation' => $produitExistant !== null ? $produitExistant->designation : $produit->nom,
-            'quantite' => $produitExistant !== null ? $produitExistant->quantite + $quantite : $quantite,
-            'prix_unitaire_ht' => $produitExistant !== null ? $produitExistant->prix_unitaire_ht : $produit->prix_ht,
-            'taux_tva' => $produitExistant !== null ? $produitExistant->taux_tva : $produit->taux_tva,
-        ];
-        $totaux = (new CalculTotaux())->calculer([$ligne]);
-        $ligne['total_ht'] = $totaux['total_ht'];
-
-        $db = db_connect();
-        if (! $db->transBegin()) {
-            throw new FacturationException("Impossible de démarrer la transaction de la facture $factureId.");
-        }
-
-        try {
-            if ($produitExistant !== null) {
-                $miseAJour = $this->factureLigneModel->update($produitExistant->id, [
-                    'quantite' => $ligne['quantite'],
-                    'total_ht' => $ligne['total_ht'],
-                ]);
-                $ligneId = $miseAJour ? $produitExistant->id : false;
-            } else {
-                $ligneId = $this->factureLigneModel->insert($ligne);
-            }
-
-            if ($ligneId === false) {
-                $errors = implode(' ', $this->factureLigneModel->errors());
-                throw new FacturationException(
-                    "Impossible d'enregistrer la ligne de facture."
-                        . ($errors === '' ? '' : ' ' . $errors)
-                );
-            }
-
-            if (! $db->transStatus() || ! $db->transCommit()) {
-                throw new FacturationException("Impossible d'enregistrer les totaux de la facture $factureId.");
-            }
-        } catch (Throwable $exception) {
-            $db->transRollback();
-            throw $exception;
-        }
-
-        return (int) $ligneId;
+        return $this->gestionLignes->ajouterLigne($factureId, $produitId, $quantite);
     }
 
     public function retirerLigne(int $ligneId, ?int $factureId = null): int
     {
-        $ligne = $this->factureLigneModel->find($ligneId);
-        if (! ($ligne instanceof FactureLigne)) {
-            throw new FacturationException("La ligne de facture $ligneId n'existe pas ou a été supprimée.");
-        }
-
-        if ($factureId !== null && $ligne->facture_id !== $factureId) {
-            throw new FacturationException("La ligne de facture $ligneId n'appartient pas à la facture $factureId.");
-        }
-
-        $facture = $this->factureModel->find($ligne->facture_id);
-        if (! ($facture instanceof Facture)) {
-            throw new FacturationException("La facture {$ligne->facture_id} n'existe pas.");
-        }
-
-        if ($facture->statut !== 'brouillon') {
-            throw new FacturationException("La facture {$facture->id} ne peut pas être modifiée car elle n'est pas au statut « brouillon ».");
-        }
-
-        $db = db_connect();
-        if (! $db->transBegin()) {
-            throw new FacturationException("Impossible de démarrer la transaction de la facture {$facture->id}.");
-        }
-
-        try {
-            $suppression = $this->factureLigneModel->delete($ligneId);
-            if ($suppression === false) {
-                $errors = implode(' ', $this->factureLigneModel->errors());
-                throw new FacturationException(
-                    "Impossible de supprimer la ligne de facture $ligneId."
-                        . ($errors === '' ? '' : ' ' . $errors)
-                );
-            }
-
-            if (! $db->transStatus() || ! $db->transCommit()) {
-                throw new FacturationException("Impossible d'enregistrer les totaux de la facture {$facture->id}.");
-            }
-        } catch (Throwable $exception) {
-            $db->transRollback();
-            throw $exception;
-        }
-
-        return (int) $suppression;
+        return $this->gestionLignes->retirerLigne($ligneId, $factureId);
     }
 
     /**
@@ -193,14 +100,7 @@ final class Facturation
      */
     public function calculerTotauxLignes(array $lignes): array
     {
-        return (new CalculTotaux())->calculer(array_map(
-            static fn (FactureLigne $ligne): array => [
-                'quantite' => $ligne->quantite,
-                'prix_unitaire_ht' => $ligne->prix_unitaire_ht,
-                'taux_tva' => $ligne->taux_tva,
-            ],
-            $lignes,
-        ));
+        return $this->gestionLignes->calculerTotauxLignes($lignes);
     }
 
     public function emettre(int $factureId): void
@@ -218,43 +118,35 @@ final class Facturation
             throw new FacturationException("Impossible d'émettre une facture sans ligne.");
         }
 
-        $db = db_connect();
-        if (! $db->transBegin()) {
-            throw new FacturationException("Impossible de démarrer la transaction de la facture $factureId.");
-        }
-
-        try {
-            $dateEmission = Time::now();
-            $totaux = $this->calculerTotauxLignes($lignes);
-            $donneesFacture = array_merge($totaux, [
-                'numero' => $this->prochainNumeroFacture($dateEmission->format('Y')),
-                'date_emission' => $dateEmission->format('Y-m-d'),
-                'statut' => 'emise',
-            ]);
-            if (! $this->factureModel->update($factureId, $donneesFacture)) {
-                $errors = implode(' ', $this->factureModel->errors());
-                throw new FacturationException(
-                    "Impossible d'enregistrer les totaux et le numéro de la facture $factureId."
-                        . ($errors === '' ? '' : ' ' . $errors)
-                );
-            }
-
-            foreach ($lignes as $ligne) {
-                if (! $this->produitModel->retirerDuStock($ligne->produit_id, $ligne->quantite)) {
-                    $nomProduit = $this->nomProduitPourLigne($ligne);
+        $this->dansUneTransaction(
+            function () use ($factureId, $facture, $lignes): void {
+                $dateEmission = Time::now();
+                $totaux = $this->calculerTotauxLignes($lignes);
+                $donneesFacture = array_merge($totaux, [
+                    'numero' => $this->prochainNumeroFacture($dateEmission->format('Y')),
+                    'date_emission' => $dateEmission->format('Y-m-d'),
+                    'statut' => 'emise',
+                ]);
+                if (! $this->factureModel->update($factureId, $donneesFacture)) {
+                    $errors = implode(' ', $this->factureModel->errors());
                     throw new FacturationException(
-                        "Stock insuffisant pour le produit « $nomProduit »."
+                        "Impossible d'enregistrer les totaux et le numéro de la facture $factureId."
+                            . ($errors === '' ? '' : ' ' . $errors)
                     );
                 }
-            }
 
-            if (! $db->transStatus() || ! $db->transCommit()) {
-                throw new FacturationException("Impossible d'émettre la facture {$facture->id}.");
-            }
-        } catch (Throwable $exception) {
-            $db->transRollback();
-            throw $exception;
-        }
+                foreach ($lignes as $ligne) {
+                    if (! $this->produitModel->retirerDuStock($ligne->produit_id, $ligne->quantite)) {
+                        $nomProduit = $this->nomProduitPourLigne($ligne);
+                        throw new FacturationException(
+                            "Stock insuffisant pour le produit « $nomProduit »."
+                        );
+                    }
+                }
+            },
+            "Impossible de démarrer la transaction de la facture $factureId.",
+            "Impossible d'émettre la facture {$facture->id}.",
+        );
     }
 
     public function payer(int $factureId): void
@@ -291,36 +183,28 @@ final class Facturation
         }
 
         $lignes = $this->factureLigneModel->where('facture_id', $factureId)->findAll();
-        $db = db_connect();
-        if (! $db->transBegin()) {
-            throw new FacturationException("Impossible de démarrer la transaction de la facture $factureId.");
-        }
+        $this->dansUneTransaction(
+            function () use ($lignes, $factureId): void {
+                foreach ($lignes as $ligne) {
+                    if (! $this->produitModel->ajouterAuStock($ligne->produit_id, $ligne->quantite)) {
+                        $nomProduit = $this->nomProduitPourLigne($ligne);
+                        throw new FacturationException(
+                            "Impossible de restaurer le stock du produit « $nomProduit »."
+                        );
+                    }
+                }
 
-        try {
-            foreach ($lignes as $ligne) {
-                if (! $this->produitModel->ajouterAuStock($ligne->produit_id, $ligne->quantite)) {
-                    $nomProduit = $this->nomProduitPourLigne($ligne);
+                if (! $this->factureModel->update($factureId, ['statut' => 'annulee'])) {
+                    $errors = implode(' ', $this->factureModel->errors());
                     throw new FacturationException(
-                        "Impossible de restaurer le stock du produit « $nomProduit »."
+                        "Impossible d'annuler la facture $factureId."
+                            . ($errors === '' ? '' : ' ' . $errors)
                     );
                 }
-            }
-
-            if (! $this->factureModel->update($factureId, ['statut' => 'annulee'])) {
-                $errors = implode(' ', $this->factureModel->errors());
-                throw new FacturationException(
-                    "Impossible d'annuler la facture $factureId."
-                        . ($errors === '' ? '' : ' ' . $errors)
-                );
-            }
-
-            if (! $db->transStatus() || ! $db->transCommit()) {
-                throw new FacturationException("Impossible d'enregistrer l'annulation de la facture $factureId.");
-            }
-        } catch (Throwable $exception) {
-            $db->transRollback();
-            throw $exception;
-        }
+            },
+            "Impossible de démarrer la transaction de la facture $factureId.",
+            "Impossible d'enregistrer l'annulation de la facture $factureId.",
+        );
     }
 
     public function supprimer(int $factureId): void
